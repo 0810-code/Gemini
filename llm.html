@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>酒々井アウトレット非公式ナビ</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <style>
+        body { margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+        #map { height: 100vh; width: 100%; z-index: 1; }
+        
+        /* UIパーツ：カテゴリボタン */
+        .category-bar {
+            position: absolute; top: 20px; left: 10px; right: 10px; z-index: 1000;
+            display: flex; gap: 10px; overflow-x: auto; padding-bottom: 5px;
+        }
+        .btn {
+            background: white; border: 1px solid #ccc; padding: 8px 16px; border-radius: 20px;
+            font-size: 14px; white-space: nowrap; box-shadow: 0 2px 5px rgba(0,0,0,0.2); cursor: pointer;
+        }
+        .btn.active { background: #007bff; color: white; border-color: #007bff; }
+        
+        /* UIパーツ：店舗詳細モーダル */
+        .shop-modal {
+            position: absolute; bottom: 20px; left: 10px; right: 10px; z-index: 1000;
+            background: white; padding: 20px; border-radius: 15px; box-shadow: 0 -2px 10px rgba(0,0,0,0.3);
+            display: none; transition: transform 0.3s ease;
+        }
+        .shop-modal.show { display: block; animation: slideUp 0.3s; }
+        .shop-modal h2 { margin: 0 0 10px 0; font-size: 18px; }
+        .shop-modal p { margin: 0 0 15px 0; color: #666; font-size: 14px; }
+        .route-btn {
+            background: #28a745; color: white; border: none; width: 100%; padding: 12px;
+            border-radius: 8px; font-weight: bold; font-size: 16px; cursor: pointer;
+        }
+        
+        @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="category-bar">
+    <button class="btn active" onclick="filterCategory('all')">全て</button>
+    <button class="btn" onclick="filterCategory('fashion')">ファッション</button>
+    <button class="btn" onclick="filterCategory('food')">フード</button>
+    <button class="btn" onclick="filterCategory('sports')">スポーツ</button>
+</div>
+
+<div id="map"></div>
+
+<div id="shop-modal" class="shop-modal">
+    <h2 id="shop-name">店名</h2>
+    <p id="shop-desc">説明</p>
+    <button class="route-btn" onclick="startNavigation()">ここへのルートを表示</button>
+</div>
+
+<script>
+    // 1. マップの初期化（酒々井プレミアム・アウトレットの中心座標）
+    const map = L.map('map').setView([35.7145, 140.2970], 17);
+
+    // 2. OpenStreetMapのタイルを表示（著作権フリーの地図データ）
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+        attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+
+    // 仮想の現在地（エントランス付近と仮定）
+    const currentLocation = [35.7138, 140.2955];
+    const currentMarker = L.marker(currentLocation).addTo(map).bindPopup("現在地（あなた）").openPopup();
+
+    // 3. 店舗データ（本来はデータベースから取得するものを配列で用意）
+    const shops = [
+        { name: "NIKE", cat: "sports", lat: 35.7148, lng: 140.2975, desc: "大人気！スニーカーの在庫が豊富。" },
+        { name: "GODIVA", cat: "food", lat: 35.7142, lng: 140.2965, desc: "ショコリキサーで休憩しよう。" },
+        { name: "BEAMS", cat: "fashion", lat: 35.7150, lng: 140.2960, desc: "カジュアルからドレスまで揃う。" },
+        { name: "Adidas", cat: "sports", lat: 35.7140, lng: 140.2980, desc: "アウトレット限定商品あり。" },
+        { name: "Garrett Popcorn", cat: "food", lat: 35.7135, lng: 140.2968, desc: "行列のできるポップコーン。" }
+    ];
+
+    let markers = [];
+    let currentRouteLine = null;
+    let selectedShop = null;
+
+    // 4. 店舗ピンを地図に配置する関数
+    function renderMarkers(filterCat) {
+        // 既存マーカーを削除
+        markers.forEach(m => map.removeLayer(m));
+        markers = [];
+
+        shops.forEach(shop => {
+            if (filterCat === 'all' || shop.cat === filterCat) {
+                const marker = L.marker([shop.lat, shop.lng]).addTo(map);
+                
+                // ピンをクリックした時の動作
+                marker.on('click', () => {
+                    selectedShop = shop;
+                    document.getElementById('shop-name').innerText = shop.name;
+                    document.getElementById('shop-desc').innerText = shop.desc;
+                    document.getElementById('shop-modal').classList.add('show');
+                    
+                    // 以前のルートを消す
+                    if (currentRouteLine) map.removeLayer(currentRouteLine);
+                });
+                markers.push(marker);
+            }
+        });
+    }
+
+    // 5. カテゴリ切り替え関数
+    function filterCategory(cat) {
+        renderMarkers(cat);
+        document.querySelectorAll('.btn').forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        document.getElementById('shop-modal').classList.remove('show');
+        if (currentRouteLine) map.removeLayer(currentRouteLine);
+    }
+
+    // 6. ルート描画関数（簡易的な直線ルート）
+    function startNavigation() {
+        if (!sele
